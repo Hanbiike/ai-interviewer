@@ -1,0 +1,11 @@
+aiogram==3.10.0
+gspread>=6.0.0
+google-auth>=2.0.0
+python-dotenv==1.0.1
+openai>=1.40.0
+
+# Web server
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+websockets>=12.0

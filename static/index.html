@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>AI Интервью</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f9f9f9;
+      --card: #ffffff;
+      --text: #1a1a1a;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0,0,0,.08);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 440px;
+      text-align: center;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: .95rem;
+      margin-bottom: 32px;
+      line-height: 1.5;
+    }
+
+    input[type="email"] {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color .15s;
+      margin-bottom: 16px;
+    }
+    input[type="email"]:focus { border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, opacity .15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-danger { background: var(--danger); color: #fff; margin-top: 24px; }
+    .btn-danger:hover { background: #b91c1c; }
+
+    /* ---- Interview screen ---- */
+    #screen-interview { display: none; }
+
+    .orb-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 160px;
+      margin-bottom: 24px;
+    }
+
+    .orb {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: #e5e7eb;
+      transition: background .3s, box-shadow .3s;
+      transform: scale(1);
+      position: relative;
+    }
+
+    .orb.listening {
+      background: var(--accent);
+      animation: pulse-listen 1.4s ease-in-out infinite;
+    }
+
+    .orb.speaking-user {
+      background: #16a34a;
+    }
+
+    .orb.speaking-ai {
+      background: #9333ea;
+      animation: pulse-ai 1.2s ease-in-out infinite;
+    }
+
+    .orb.processing {
+      background: #f59e0b;
+      animation: spin-fade 1s linear infinite;
+    }
+
+    @keyframes pulse-listen {
+      0%, 100% { transform: scale(1);   box-shadow: 0 0 0 0   rgba(37,99,235,.4); }
+      50%       { transform: scale(1.08); box-shadow: 0 0 0 16px rgba(37,99,235,0);  }
+    }
+    .orb.speaking-user { transition: background .3s, transform .07s ease-out; }
+    @keyframes pulse-ai {
+      0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0   rgba(147,51,234,.4); }
+      50%       { transform: scale(1.1); box-shadow: 0 0 0 20px rgba(147,51,234,0);  }
+    }
+    @keyframes spin-fade {
+      0%   { opacity: 1;   transform: rotate(0deg)   scale(1);    }
+      50%  { opacity: .6;  transform: rotate(180deg) scale(1.05); }
+      100% { opacity: 1;   transform: rotate(360deg) scale(1);    }
+    }
+
+    .status-label {
+      font-size: .9rem;
+      color: var(--muted);
+      min-height: 1.4em;
+      transition: color .2s;
+    }
+    .status-label.active { color: var(--text); }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: .85rem;
+      margin-top: 12px;
+      min-height: 1.2em;
+    }
+
+    /* ---- Progress bar ---- */
+    .progress-wrap {
+      margin-bottom: 24px;
+    }
+    .progress-label {
+      font-size: .78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: .02em;
+    }
+    .progress-track {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .progress-block-group {
+      display: flex;
+      gap: 3px;
+      flex: 1;
+    }
+    .progress-sep {
+      width: 1px;
+      height: 14px;
+      background: #d1d5db;
+      flex-shrink: 0;
+    }
+    .progress-dot {
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      background: #e5e7eb;
+      transition: background .3s, transform .2s;
+    }
+    .progress-dot.done {
+      background: var(--accent);
+    }
+    .progress-dot.current {
+      background: var(--accent);
+      opacity: .45;
+      transform: scaleY(1.5);
+    }
+
+    .hidden { display: none !important; }
+
+    /* ---- Done screen ---- */
+    #screen-done { display: none; }
+    .done-icon { font-size: 3rem; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+
+<!-- ======================================================= Screen: Start -->
+<div class="card" id="screen-start">
+  <h1>AI Интервью</h1>
+  <p class="subtitle">
+    Введите вашу почту и нажмите «Начать».<br>
+    Говорите — система автоматически определит, когда вы закончили.
+  </p>
+  <input
+    type="email"
+    id="email-input"
+    placeholder="you@example.com"
+    autocomplete="email"
+  />
+  <button class="btn btn-primary" id="start-btn" onclick="handleStart()">
+    Начать интервью
+  </button>
+  <p class="error-msg" id="start-error"></p>
+</div>
+
+<!-- ================================================= Screen: In progress -->
+<div class="card" id="screen-interview">
+  <h1>AI Интервью</h1>
+  <div class="progress-wrap hidden" id="progress-wrap">
+    <div class="progress-label" id="progress-label"></div>
+    <div class="progress-track" id="progress-track"></div>
+  </div>
+  <div class="orb-wrap">
+    <div class="orb" id="orb"></div>
+  </div>
+  <p class="status-label" id="status-label">Загрузка…</p>
+  <p class="error-msg" id="interview-error"></p>
+</div>
+
+<!-- ===================================================== Screen: Done -->
+<div class="card" id="screen-done">
+  <div class="done-icon">🎉</div>
+  <h1>Готово!</h1>
+  <p class="subtitle" style="margin-top:12px">
+    Интервью завершено. Спасибо за ваши ответы.<br>Мы свяжемся с вами.
+  </p>
+  <button class="btn btn-primary" style="margin-top:32px" onclick="location.reload()">
+    Пройти ещё раз
+  </button>
+</div>
+
+<script>
+'use strict';
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+const SAMPLE_RATE = 24000;   // OpenAI Realtime API requires 24 kHz PCM16
+const CAPTURE_CHUNK = 2400;  // 100 ms of audio at 24 kHz
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+let ws            = null;   // WebSocket to server
+let sessionId     = null;
+let micStream     = null;   // MediaStream
+let audioCtx      = null;   // AudioContext for capture
+let captureNode   = null;   // ScriptProcessorNode / AudioWorkletNode
+let playbackCtx   = null;   // AudioContext for playback
+let isDone        = false;
+let isAISpeaking  = false;
+let isUserSpeaking = false; // server VAD confirmed speech
+
+// Orb animation state
+let lastRms      = 0;       // latest RMS from onaudioprocess
+let displayScale = 1;       // lerped orb scale
+let orbAnimId    = null;    // requestAnimationFrame id
+
+// Playback queue: array of Float32Array chunks to play
+let playbackQueue = [];
+let isPlaying     = false;
+
+// ---------------------------------------------------------------------------
+// Screens
+// ---------------------------------------------------------------------------
+const screens = {
+  start:     document.getElementById('screen-start'),
+  interview: document.getElementById('screen-interview'),
+  done:      document.getElementById('screen-done'),
+};
+
+function showScreen(name) {
+  Object.values(screens).forEach(s => s.style.display = 'none');
+  screens[name].style.display = 'block';
+}
+
+// ---------------------------------------------------------------------------
+// Orb + Status
+// ---------------------------------------------------------------------------
+const orb   = document.getElementById('orb');
+const label = document.getElementById('status-label');
+
+function setVisualState(mode, text) {
+  orb.className = 'orb' + (mode ? ' ' + mode : '');
+  if (mode !== 'speaking-user') orb.style.transform = '';
+  label.textContent = text || '';
+  label.className   = 'status-label' + (text ? ' active' : '');
+}
+
+// ---------------------------------------------------------------------------
+// Error display
+// ---------------------------------------------------------------------------
+function showError(id, msg) {
+  document.getElementById(id).textContent = msg;
+}
+function clearError(id) {
+  document.getElementById(id).textContent = '';
+}
+
+// ---------------------------------------------------------------------------
+// Start button
+// ---------------------------------------------------------------------------
+async function handleStart() {
+  const emailEl  = document.getElementById('email-input');
+  const startBtn = document.getElementById('start-btn');
+  const email    = emailEl.value.trim();
+
+  clearError('start-error');
+
+  if (!email || !email.includes('@')) {
+    showError('start-error', 'Введите корректный адрес электронной почты.');
+    return;
+  }
+
+  startBtn.disabled = true;
+
+  // Request microphone permission
+  try {
+    const testStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    testStream.getTracks().forEach(t => t.stop());
+  } catch {
+    showError('start-error', 'Нет доступа к микрофону. Разрешите его в настройках браузера.');
+    startBtn.disabled = false;
+    return;
+  }
+
+  showScreen('interview');
+  setVisualState('processing', 'Подключение…');
+
+  // Open WebSocket
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws/interview`);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'start', email }));
+  };
+
+  ws.onmessage = (evt) => {
+    if (typeof evt.data === 'string') {
+      handleServerEvent(JSON.parse(evt.data));
+    }
+  };
+
+  ws.onerror = () => {
+    showError('interview-error', 'Ошибка соединения с сервером.');
+    showScreen('start');
+    startBtn.disabled = false;
+  };
+
+  ws.onclose = () => {
+    stopCapture();
+    if (!isDone) {
+      // unexpected close
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Handle events from server
+// ---------------------------------------------------------------------------
+function handleServerEvent(event) {
+  switch (event.type) {
+
+    case 'session_started':
+      sessionId = event.session_id;
+      buildProgressBar(event.total_blocks, event.questions_per_block);
+      updateProgress(0, 0, false);
+      setVisualState('speaking-ai', 'Говорит интервьюер…');
+      break;
+
+    case 'audio':
+      // Decode base64 PCM16 and queue for playback
+      if (event.data) {
+        const pcm16 = base64ToInt16(event.data);
+        const float32 = int16ToFloat32(pcm16);
+        playbackQueue.push(float32);
+        if (!isPlaying) drainPlaybackQueue();
+      }
+      if (!isAISpeaking) {
+        isAISpeaking = true;
+        stopCapture();  // mute mic while AI speaks — no interruptions
+        setVisualState('speaking-ai', 'Говорит интервьюер…');
+      }
+      break;
+
+    case 'audio_done':
+      // Model finished speaking — start listening once playback drains
+      isAISpeaking = false;
+      if (playbackQueue.length === 0 && !isPlaying) {
+        onPlaybackFinished();
+      }
+      // otherwise onPlaybackFinished will be called when queue drains
+      break;
+
+    case 'speech_started':
+      isUserSpeaking = true;
+      displayScale = 1;
+      setVisualState('speaking-user', 'Говорите…');
+      startOrbAnim();
+      break;
+
+    case 'speech_stopped':
+      isUserSpeaking = false;
+      stopOrbAnim();
+      setVisualState('processing', 'Обрабатываю…');
+      break;
+
+    case 'state_update':
+      updateProgress(
+        event.block_idx ?? 0,
+        event.question_idx ?? 0,
+        false
+      );
+      break;
+
+    case 'done':
+      isDone = true;
+      updateProgress(0, 0, true);
+      // Wait for remaining audio to play, then show done screen
+      const checkDone = setInterval(() => {
+        if (playbackQueue.length === 0 && !isPlaying) {
+          clearInterval(checkDone);
+          stopCapture();
+          showScreen('done');
+        }
+      }, 200);
+      break;
+
+    case 'error':
+      showError('interview-error', event.message || 'Произошла ошибка');
+      break;
+  }
+}
+
+function onPlaybackFinished() {
+  if (isDone) return;
+  setVisualState('listening', 'Слушаю… Начните говорить');
+  startCapture();
+}
+
+// ---------------------------------------------------------------------------
+// Audio capture: microphone → PCM16 24kHz → WebSocket binary
+// ---------------------------------------------------------------------------
+async function startCapture() {
+  if (micStream) return; // already capturing
+
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl:  true,
+      sampleRate: SAMPLE_RATE,
+    },
+  });
+
+  // Attempt to create AudioContext at 24kHz; browser will resample if needed
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+    sampleRate: SAMPLE_RATE,
+  });
+
+  const source = audioCtx.createMediaStreamSource(micStream);
+
+  // Use ScriptProcessorNode for broad compatibility
+  // Buffer size 4096 at 24kHz ~ 170ms chunks
+  captureNode = audioCtx.createScriptProcessor(4096, 1, 1);
+
+  captureNode.onaudioprocess = (e) => {
+    const input = e.inputBuffer.getChannelData(0);
+
+    // Compute RMS for orb animation
+    let sum = 0;
+    for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+    lastRms = Math.sqrt(sum / input.length);
+
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const pcm16 = float32ToInt16(input);
+    ws.send(pcm16.buffer);
+  };
+
+  source.connect(captureNode);
+  captureNode.connect(audioCtx.destination); // required for processing to fire
+}
+
+function stopCapture() {
+  if (captureNode) {
+    captureNode.disconnect();
+    captureNode = null;
+  }
+  if (audioCtx) {
+    audioCtx.close().catch(() => {});
+    audioCtx = null;
+  }
+  if (micStream) {
+    micStream.getTracks().forEach(t => t.stop());
+    micStream = null;
+  }
+  lastRms = 0;
+}
+
+// ---------------------------------------------------------------------------
+// Orb animation loop — driven by RMS while user is speaking
+// ---------------------------------------------------------------------------
+function startOrbAnim() {
+  if (orbAnimId) return;
+  function frame() {
+    if (!isUserSpeaking) { orbAnimId = null; return; }
+    // Lerp displayScale toward RMS-derived target
+    const target = 1 + Math.min(lastRms * 14, 0.55);
+    displayScale += (target - displayScale) * 0.2;
+    orb.style.transform = `scale(${displayScale.toFixed(4)})`;
+    orbAnimId = requestAnimationFrame(frame);
+  }
+  orbAnimId = requestAnimationFrame(frame);
+}
+
+function stopOrbAnim() {
+  if (orbAnimId) { cancelAnimationFrame(orbAnimId); orbAnimId = null; }
+  // Smoothly return to baseline
+  function shrink() {
+    displayScale += (1 - displayScale) * 0.25;
+    orb.style.transform = `scale(${displayScale.toFixed(4)})`;
+    if (Math.abs(displayScale - 1) > 0.002) requestAnimationFrame(shrink);
+    else orb.style.transform = '';
+  }
+  requestAnimationFrame(shrink);
+}
+
+// ---------------------------------------------------------------------------
+// Audio playback: PCM16 24kHz from server → speakers
+// ---------------------------------------------------------------------------
+function ensurePlaybackCtx() {
+  if (!playbackCtx || playbackCtx.state === 'closed') {
+    playbackCtx = new (window.AudioContext || window.webkitAudioContext)({
+      sampleRate: SAMPLE_RATE,
+    });
+  }
+  if (playbackCtx.state === 'suspended') {
+    playbackCtx.resume();
+  }
+  return playbackCtx;
+}
+
+let nextPlayTime = 0;
+
+function drainPlaybackQueue() {
+  const ctx = ensurePlaybackCtx();
+
+  if (playbackQueue.length === 0) {
+    isPlaying = false;
+    // If model finished and queue is drained, transition to listening
+    if (!isAISpeaking) {
+      onPlaybackFinished();
+    }
+    return;
+  }
+
+  isPlaying = true;
+  const chunk = playbackQueue.shift();
+
+  const buffer = ctx.createBuffer(1, chunk.length, SAMPLE_RATE);
+  buffer.getChannelData(0).set(chunk);
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(ctx.destination);
+
+  // Schedule gapless playback
+  const now = ctx.currentTime;
+  const startTime = Math.max(now, nextPlayTime);
+  src.start(startTime);
+  nextPlayTime = startTime + buffer.duration;
+
+  src.onended = () => {
+    drainPlaybackQueue();
+  };
+}
+
+// ---------------------------------------------------------------------------
+// PCM16 / Float32 conversion utilities
+// ---------------------------------------------------------------------------
+function float32ToInt16(float32) {
+  const len = float32.length;
+  const int16 = new Int16Array(len);
+  for (let i = 0; i < len; i++) {
+    let s = float32[i];
+    s = s < -1 ? -1 : s > 1 ? 1 : s;
+    int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+  return int16;
+}
+
+function int16ToFloat32(int16) {
+  const len = int16.length;
+  const float32 = new Float32Array(len);
+  for (let i = 0; i < len; i++) {
+    float32[i] = int16[i] / (int16[i] < 0 ? 0x8000 : 0x7FFF);
+  }
+  return float32;
+}
+
+function base64ToInt16(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Int16Array(bytes.buffer);
+}
+
+// ---------------------------------------------------------------------------
+// Progress bar
+// ---------------------------------------------------------------------------
+let _progressDots = [];
+let _totalBlocks = 0;
+let _questionsPerBlock = [];
+
+function buildProgressBar(totalBlocks, questionsPerBlock) {
+  _totalBlocks       = totalBlocks;
+  _questionsPerBlock = Array.isArray(questionsPerBlock)
+    ? questionsPerBlock
+    : Array(totalBlocks).fill(questionsPerBlock);
+  _progressDots = [];
+
+  const track = document.getElementById('progress-track');
+  track.innerHTML = '';
+
+  for (let b = 0; b < totalBlocks; b++) {
+    if (b > 0) {
+      const sep = document.createElement('div');
+      sep.className = 'progress-sep';
+      track.appendChild(sep);
+    }
+    const group = document.createElement('div');
+    group.className = 'progress-block-group';
+    for (let q = 0; q < _questionsPerBlock[b]; q++) {
+      const dot = document.createElement('div');
+      dot.className = 'progress-dot';
+      group.appendChild(dot);
+      _progressDots.push(dot);
+    }
+    track.appendChild(group);
+  }
+
+  document.getElementById('progress-wrap').classList.remove('hidden');
+}
+
+function updateProgress(blockIdx, questionIdx, done) {
+  if (!_progressDots.length) return;
+
+  let currentStep;
+  if (done) {
+    currentStep = _progressDots.length;
+  } else {
+    let offset = 0;
+    for (let b = 0; b < blockIdx; b++) offset += _questionsPerBlock[b] || 0;
+    currentStep = offset + questionIdx;
+  }
+
+  _progressDots.forEach((dot, i) => {
+    dot.className = 'progress-dot' +
+      (i < currentStep  ? ' done' :
+       i === currentStep ? ' current' : '');
+  });
+
+  const labelEl = document.getElementById('progress-label');
+  if (done) {
+    labelEl.textContent = 'Интервью завершено';
+  } else {
+    const qTotal = _questionsPerBlock[blockIdx] || 0;
+    labelEl.textContent =
+      `Блок ${blockIdx + 1} / ${_totalBlocks} · Вопрос ${questionIdx + 1} / ${qTotal}`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------------
+showScreen('start');
+</script>
+</body>
+</html>

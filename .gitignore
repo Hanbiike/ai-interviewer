@@ -1,0 +1,5 @@
+.env
+sessions.db
+__pycache__/
+.vscode/
+*.json
